@@ -1,103 +1,203 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FindBack – Campus Lost & Found</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header class="nav">
-  <a class="logo" href="#" data-view="home">🔎 Find<span>Back</span></a>
-  <button id="menuBtn" aria-label="Toggle menu">☰</button>
-  <nav id="menu">
-    <a href="#" data-view="home">Home</a>
-    <a href="#" data-view="browse">Browse Items</a>
-    <a href="#" data-view="lost">Report Lost</a>
-    <a href="#" data-view="found">Report Found</a>
-    <a href="#" data-view="requests">My Requests</a>
-    <a href="#" id="adminLink" data-view="admin">Admin</a>
-  </nav>
-</header>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--tx:#1b2433;--mu:#64708a;--pr:#3b5bdb;--bd:#e1e6f0}
+@media(prefers-color-scheme:dark){:root{--bg:#10141d;--card:#1a2030;--tx:#e8ecf5;--mu:#93a0bb;--pr:#7c96ff;--bd:#2a3350}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;gap:8px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap}
+header b{font-size:18px;margin-right:auto}nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px}
+button,.btn{background:var(--pr);color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.on{background:var(--pr);color:#fff}
+button.d{background:#d9480f}main{max-width:1000px;margin:auto;padding:12px 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.stat{font-size:28px;font-weight:700}.mu{color:var(--mu);font-size:13px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:4px 0 10px}
+label{font-size:13px;color:var(--mu)}.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bd)}
+img.it{width:100%;height:130px;object-fit:cover;border-radius:8px;background:var(--bd)}
+.auth{max-width:420px;margin:40px auto}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);max-width:440px;width:92%}
+.err{color:#d9480f}.tw{overflow-x:auto}
+</style></head><body>
+<header><b>🔎 FindBack</b><span id="who" class="mu"></span><span id="top"></span></header>
+<nav id="nav"></nav><main id="main"></main><dialog id="dlg"></dialog>
+<script>
+// ====== CONFIG: paste your Supabase project values (the anon key is public by design; RLS protects data) ======
+const SUPABASE_URL="https://YOUR-PROJECT.supabase.co", SUPABASE_ANON_KEY="YOUR-ANON-KEY";
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=['Electronics','Books','ID / Cards','Keys','Bags','Clothing','Wallet','Other'];
+const STAT=['Pending Verification','Verified','Possible Match','Claim Submitted','Approved','Rejected','Return Scheduled','Successfully Returned'];
+const SLOTS=['10:00 AM – 10:30 AM','10:30 AM – 11:00 AM','11:00 AM – 11:30 AM','2:00 PM – 2:30 PM','2:30 PM – 3:00 PM','3:00 PM – 3:30 PM'];
+let me=null,page='dash';
+const opts=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
+const toast=m=>alert(m);
+async function run(p){const r=await p;if(r.error){toast(r.error.message);throw r.error}return r.data}
+function modal(h){const d=$('#dlg');d.innerHTML=h;d.showModal()}
+const closeM=()=>$('#dlg').close();
 
-<main>
-  <!-- HOME -->
-  <section id="home" class="view active">
-    <div class="hero">
-      <h1>Lost Something? Let's Find It Back.</h1>
-      <p>FindBack is a campus lost-and-found desk. Report what you lost or found, claim your item with proof, and collect it from the Admin Desk at a booked time.</p>
-      <div class="actions">
-        <button class="btn primary" data-view="lost">Report Lost Item</button>
-        <button class="btn light" data-view="found">Report Found Item</button>
-      </div>
-    </div>
-    <div class="wrap">
-      <div class="stats" id="stats"></div>
-      <div class="head"><h2>Recently reported</h2><button class="btn ghost" data-view="browse">View all items</button></div>
-      <div class="grid" id="recent"></div>
-      <h2>How it works</h2>
-      <div class="steps">
-        <div><b>1. Report</b><p>Lost: describe your item. Found: hand it to the Admin Desk and report it.</p></div>
-        <div><b>2. Claim with proof</b><p>Find your item under Found and send proof to the admin. Contacts stay private.</p></div>
-        <div><b>3. Admin verifies</b><p>The admin checks your proof, then approves or rejects and books a pickup slot.</p></div>
-        <div><b>4. Collect and return</b><p>Visit the Admin Desk at your slot with your ID. The admin marks it Returned.</p></div>
-      </div>
-    </div>
-  </section>
+// ---------- auth ----------
+function authView(admin){
+ $('#nav').innerHTML='';$('#top').innerHTML='';$('#who').textContent='';
+ main.innerHTML=`<div class="card auth"><h2>${admin?'Admin Login':'Student Login'}</h2>
+ <form id="lf"><label>Email</label><input id="le" type="email" required><label>Password</label><input id="lp" type="password" required>
+ <button>Login</button> <span id="lm" class="err"></span></form>
+ ${admin?'<p><a href="#" onclick="location.hash=\'\';location.reload()">← Student login</a></p>':`<p class="row"><button class="g" onclick="signupView()">Sign up</button><button class="g" onclick="forgotView()">Forgot password</button></p>
+ <p><a href="#admin" onclick="setTimeout(()=>location.reload())">Admin login</a></p>`}</div>`;
+ $('#lf').onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:$('#le').value,password:$('#lp').value});
+  if(error){$('#lm').textContent=error.message;return}
+  const{data:p}=await sb.from('profiles').select('role').single();
+  if(admin&&p?.role!=='admin'){await sb.auth.signOut();$('#lm').textContent='Not an admin account.';return}
+  boot()}
+}
+function signupView(){
+ main.innerHTML=`<div class="card auth"><h2>Student Sign Up</h2><form id="sf">
+ ${[['name','Full name'],['student_id','Student ID'],['department','Department'],['year','Year'],['email','Email','email'],['phone','Phone','tel'],['password','Password (min 8)','password']]
+ .map(([k,l,t])=>`<label>${l}</label><input id="s_${k}" type="${t||'text'}" required ${k=='password'?'minlength=8':''}>`).join('')}
+ <button>Create account</button> <button type="button" class="g" onclick="authView(false)">Back</button> <p id="sm" class="err"></p></form></div>`;
+ $('#sf').onsubmit=async e=>{e.preventDefault();const v=k=>$('#s_'+k).value;
+  const{error}=await sb.auth.signUp({email:v('email'),password:v('password'),options:{data:{name:v('name'),student_id:v('student_id'),department:v('department'),year:v('year'),phone:v('phone')}}});
+  $('#sm').textContent=error?error.message:'Account created. Check your email to confirm, then log in.'}
+}
+function forgotView(){
+ main.innerHTML=`<div class="card auth"><h2>Reset password</h2><form id="ff"><label>Email</label><input id="fe" type="email" required>
+ <button>Send reset link</button> <button type="button" class="g" onclick="authView(false)">Back</button><p id="fm"></p></form></div>`;
+ $('#ff').onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.resetPasswordForEmail($('#fe').value,{redirectTo:location.origin+location.pathname});
+  $('#fm').textContent=error?error.message:'If that email exists, a reset link has been sent.'}
+}
+function newPassView(forced){
+ main.innerHTML=`<div class="card auth"><h2>${forced?'Set a new password (required)':'Change password'}</h2><form id="pf">
+ <label>New password (min 8)</label><input id="np" type="password" minlength="8" required><button>Save</button><p id="pm" class="err"></p></form></div>`;
+ $('#pf').onsubmit=async e=>{e.preventDefault();const pw=$('#np').value;
+  if(pw==='admin@123'){$('#pm').textContent='Choose a different password.';return}
+  const{error}=await sb.auth.updateUser({password:pw});if(error){$('#pm').textContent=error.message;return}
+  await sb.rpc('clear_must_change');boot()}
+}
+async function logout(){await sb.auth.signOut();location.hash='';location.reload()}
 
-  <!-- BROWSE -->
-  <section id="browse" class="view">
-    <div class="wrap">
-      <h2>Browse items</h2>
-      <div class="filters">
-        <input id="fq" type="search" placeholder="Search item name">
-        <select id="fc"></select>
-        <select id="fs">
-          <option value="">All statuses</option><option>Lost</option><option>Found</option><option>Claim Pending</option><option>Ready for Pickup</option><option>Returned</option>
-        </select>
-        <label class="dl">Filter by date<input id="fd" type="date"></label>
-        <select id="fl"></select>
-        <button class="btn ghost" id="clear">Clear search</button>
-      </div>
-      <div class="row"><span id="count" class="muted"></span><button class="btn ghost small" id="clearSamples" hidden>Remove sample reports</button></div>
-      <div class="grid" id="list"></div>
-      <div id="empty" class="empty" hidden>No items match your search. Try clearing a filter or <a href="#" data-view="lost">report a lost item</a>.</div>
-      <div class="head"><h2>Suggested matches</h2></div>
-      <p class="note">These are rule-based suggestions, not confirmed matches. Always verify before returning an item.</p>
-      <div id="pairs"></div>
-    </div>
-  </section>
+// ---------- shell ----------
+const SNAV=[['dash','Dashboard'],['rl','Report Lost'],['rf','Report Found'],['bl','Browse Lost'],['bf','Browse Found'],['req','My Requests'],['bk','My Bookings'],['nt','Notifications'],['pf','Profile']];
+const ANAV=[['dash','Dashboard'],['items','Reports'],['claims','Claims'],['bk','Bookings'],['slots','Slots'],['act','Activity']];
+async function boot(){
+ const{data:{session}}=await sb.auth.getSession();
+ if(!session)return authView(location.hash==='#admin');
+ const{data:p}=await sb.from('profiles').select('*').single();me=p;
+ if(!me){await sb.auth.signOut();return authView(false)}
+ if(me.must_change)return newPassView(true);
+ if(location.hash==='#admin'&&me.role!=='admin'){location.hash=''}
+ $('#who').textContent=`${me.name||me.email} (${me.role})`;$('#top').innerHTML='<button class="g" onclick="logout()">Logout</button>';
+ go('dash')}
+function go(p){page=p;const N=me.role==='admin'?ANAV:SNAV;
+ $('#nav').innerHTML=N.map(([k,l])=>`<button class="${k==p?'on':'g'}" onclick="go('${k}')">${l}</button>`).join('');
+ (me.role==='admin'?A:S)[p]?.()}
+const itemCard=(i,extra='')=>`<div class="card">${i.image_url?`<img class="it" src="${esc(i.image_url)}" alt="">`:''}
+ <b>${esc(i.name)}</b> <span class="badge">${esc(i.status)}</span><div class="mu">${esc(i.category)} · ${esc(i.location)} · ${esc(i.event_date)}</div>
+ <p>${esc(i.description)}</p>${extra}</div>`;
 
-  <!-- REPORT FORM (used for both Lost and Found) -->
-  <section id="report" class="view">
-    <div class="wrap narrow">
-      <h2 id="formTitle">Report item</h2>
-      <form id="form" novalidate>
-        <div id="formErr" class="alert" hidden></div>
-        <p id="formNote" class="note"></p>
-        <label>Item name<input name="name" maxlength="60" placeholder="e.g. Black wireless earbuds"></label>
-        <label>Category<select name="category"></select></label>
-        <label>Description (optional)<textarea name="description" rows="3" maxlength="300" placeholder="Colour, brand, marks, contents..."></textarea></label>
-        <label><span id="dateLbl">Date</span><input name="date" type="date"></label>
-        <label><span id="locLbl">Location</span><select name="location"></select></label>
-        <label>Item photo (optional): choose from gallery or files<input name="image" type="file" accept="image/*"></label>
-        <label>Or take a photo now with your camera<input name="camera" type="file" accept="image/*" capture="environment"></label>
-        <label>Your phone or email (private, never shown on the site)<input name="contact" placeholder="you@college.edu or 9876543210"></label>
-        <div class="actions"><button class="btn primary" type="submit" id="submitBtn">Submit report</button><button class="btn ghost" type="button" data-view="browse">Cancel</button></div>
-      </form>
-    </div>
-  </section>
-<section id="requests" class="view"><div class="wrap narrow"><h2>My requests</h2>
-    <p class="note">After you claim an item, the admin checks your proof and books a pickup slot at the Admin Desk. Bring your college ID.</p><div id="reqList"></div></div></section>
-  <section id="admin" class="view"><div class="wrap narrow"><h2>Admin desk</h2><div id="adminBox"></div></div></section>
-</main>
+// ---------- student pages ----------
+const S={
+ async dash(){const[i,c,b]=await Promise.all([sb.from('items').select('id',{count:'exact',head:true}).eq('reporter_id',me.id),
+  sb.from('claims').select('id',{count:'exact',head:true}),sb.from('bookings').select('id',{count:'exact',head:true})]);
+  main.innerHTML=`<h2>Welcome, ${esc(me.name)}</h2><div class="grid"><div class="card"><div class="stat">${i.count}</div>My reports</div>
+  <div class="card"><div class="stat">${c.count}</div>My claims</div><div class="card"><div class="stat">${b.count}</div>My bookings</div></div>`},
+ rl(){S.report('lost')},rf(){S.report('found')},
+ report(k){main.innerHTML=`<div class="card"><h2>Report ${k} item</h2><form id="rf">
+  <label>Item name</label><input id="r_n" required><label>Category</label><select id="r_c">${opts(CATS)}</select>
+  <label>Description</label><textarea id="r_d" required></textarea><label>Date ${k}</label><input id="r_t" type="date" required max="${new Date().toISOString().slice(0,10)}">
+  <label>Location ${k}</label><input id="r_l" required><label>Image</label><input id="r_i" type="file" accept="image/*">
+  <label>Additional identifying info (private; only you and admin see it)</label><textarea id="r_p"></textarea><button>Submit</button></form></div>`;
+  $('#rf').onsubmit=async e=>{e.preventDefault();let url=null;const f=$('#r_i').files[0];
+   if(f){if(f.size>3e6)return toast('Image must be under 3 MB');const path=`${me.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;
+    await run(sb.storage.from('items').upload(path,f));url=sb.storage.from('items').getPublicUrl(path).data.publicUrl}
+   const it=await run(sb.from('items').insert({kind:k,name:$('#r_n').value,category:$('#r_c').value,description:$('#r_d').value,event_date:$('#r_t').value,location:$('#r_l').value,image_url:url}).select().single());
+   if($('#r_p').value)await sb.from('item_private').insert({item_id:it.id,info:$('#r_p').value});
+   toast('Submitted. It will appear publicly once the admin verifies it.');go('req')}},
+ bl(){S.browse('lost')},bf(){S.browse('found')},
+ async browse(k){const d=await run(sb.from('items').select('*').eq('kind',k).order('created_at',{ascending:false}));
+  main.innerHTML=`<h2>Browse ${k} items</h2><div class="row"><input id="q" placeholder="Search location/name" style="flex:2"><select id="fc" style="flex:1"><option value="">All categories</option>${opts(CATS)}</select><input id="fd" type="date" style="flex:1"></div><div id="res" class="grid"></div>`;
+  const draw=()=>{const q=$('#q').value.toLowerCase(),c=$('#fc').value,dt=$('#fd').value;
+   $('#res').innerHTML=d.filter(i=>(!q||(i.name+i.location).toLowerCase().includes(q))&&(!c||i.category==c)&&(!dt||i.event_date==dt))
+   .map(i=>itemCard(i,k=='found'&&i.reporter_id!==me.id&&['Verified','Possible Match'].includes(i.status)?`<button onclick="S.claim('${i.id}')">Request This Item</button>`:'')).join('')||'<p class="mu">Nothing found.</p>'};
+  ['q','fc','fd'].forEach(x=>$('#'+x).oninput=draw);draw()},
+ claim(id){modal(`<form id="cf"><h3>Ownership claim</h3><label>Proof of ownership (describe unique features, contents, serial no.)</label>
+  <textarea id="cp" required minlength="15"></textarea><button>Submit claim</button> <button type="button" class="g" onclick="closeM()">Cancel</button></form>`);
+  $('#cf').onsubmit=async e=>{e.preventDefault();await run(sb.from('claims').insert({item_id:id,proof:$('#cp').value}));closeM();toast('Claim sent to admin.');go('req')}},
+ async req(){const[it,cl]=await Promise.all([sb.from('items').select('*').eq('reporter_id',me.id).order('created_at',{ascending:false}),
+  sb.from('claims').select('*,items(name)').eq('claimant_id',me.id).order('created_at',{ascending:false})]);
+  main.innerHTML=`<h2>My reports</h2><div class="grid">${(it.data||[]).map(i=>itemCard(i)).join('')||'<p class="mu">None yet.</p>'}</div><h2>My claims</h2>`+
+  (cl.data||[]).map(c=>`<div class="card"><b>${esc(c.items?.name)}</b> <span class="badge">${esc(c.status)}</span>
+  ${c.status=='Approved'?`<div><button onclick="S.book('${c.id}')">Book return appointment</button></div>`:''}</div>`).join('')||'<p class="mu">None yet.</p>'},
+ async book(cid){const d=(await run(sb.rpc('slot_availability'))).filter(s=>s.enabled&&s.booked<s.capacity);
+  modal(`<h3>Choose a slot</h3>${d.map(s=>`<div class="row card"><span style="flex:1">${esc(s.day)} · ${esc(s.label)} <span class="mu">(${s.capacity-s.booked} left)</span></span><button onclick="S.confirm('${cid}','${s.id}')">Book</button></div>`).join('')||'<p>No slots available yet. Check back later.</p>'}<button class="g" onclick="closeM()">Close</button>`)},
+ async confirm(c,s){const code=await run(sb.rpc('book_slot',{p_claim:c,p_slot:s}));closeM();toast('Booked! Your booking ID: '+code);go('bk')},
+ async bk(){const d=await run(sb.from('bookings').select('*,slots(day,label),claims(items(name))').order('created_at',{ascending:false}));
+  main.innerHTML='<h2>My bookings</h2>'+(d.map(b=>`<div class="card"><b>${esc(b.code)}</b> <span class="badge">${esc(b.status)}</span><div>${esc(b.claims?.items?.name)} · ${esc(b.slots?.day)} · ${esc(b.slots?.label)}</div>
+  ${['Pending','Confirmed'].includes(b.status)?`<button class="d" onclick="S.cancel('${b.id}')">Cancel</button>`:''}</div>`).join('')||'<p class="mu">No bookings.</p>')},
+ async cancel(id){if(!confirm('Cancel this booking?'))return;await run(sb.rpc('cancel_booking',{p_id:id}));S.bk()},
+ async nt(){const d=await run(sb.from('notifications').select('*').order('created_at',{ascending:false}));
+  main.innerHTML='<h2>Notifications</h2>'+(d.map(n=>`<div class="card">${esc(n.msg)}<div class="mu">${new Date(n.created_at).toLocaleString()}</div></div>`).join('')||'<p class="mu">Nothing yet.</p>');
+  sb.from('notifications').update({read:true}).eq('user_id',me.id)},
+ pf(){main.innerHTML=`<div class="card"><h2>Profile</h2><form id="pf2"><label>Name</label><input id="p_n" value="${esc(me.name)}"><label>Department</label><input id="p_d" value="${esc(me.department)}">
+  <label>Year</label><input id="p_y" value="${esc(me.year)}"><label>Phone</label><input id="p_p" value="${esc(me.phone)}"><p class="mu">Student ID: ${esc(me.student_id)} · ${esc(me.email)}</p>
+  <button>Save</button> <button type="button" class="g" onclick="newPassView(false)">Change password</button></form></div>`;
+  $('#pf2').onsubmit=async e=>{e.preventDefault();await run(sb.from('profiles').update({name:$('#p_n').value,department:$('#p_d').value,year:$('#p_y').value,phone:$('#p_p').value}).eq('id',me.id));toast('Saved');boot()}}
+};
 
-<footer>
-  <p>FindBack is an academic prototype. Data is saved only in this browser (LocalStorage) and is not shared between devices. There is no login or identity check, the admin login is a demo PIN, and matches are rule-based, not AI-confirmed.</p>
-</footer>
-
-<div id="modal" class="modal"><div class="sheet"><button class="close" id="closeModal" aria-label="Close">×</button><div id="modalBody"></div></div></div>
-<div id="toast" role="status"></div>
-<script src="script.js"></script>
-</body>
-</html>
+// ---------- admin pages ----------
+const log=m=>sb.from('activity').insert({msg:m});
+const notify=(u,m)=>u&&sb.from('notifications').insert({user_id:u,msg:m});
+const A={
+ async dash(){const c=(t,f)=>{let q=sb.from(t).select('id',{count:'exact',head:true});return(f?f(q):q).then(r=>r.count)};
+  const today=new Date().toISOString().slice(0,10);
+  const[s,l,f,pv,pc,ap,rt,tb]=await Promise.all([c('profiles',q=>q.eq('role','student')),c('items',q=>q.eq('kind','lost')),c('items',q=>q.eq('kind','found')),
+   c('items',q=>q.eq('status','Pending Verification')),c('claims',q=>q.eq('status','Claim Submitted')),c('claims',q=>q.eq('status','Approved')),
+   c('items',q=>q.eq('status','Successfully Returned')),sb.from('bookings').select('id,slots!inner(day)').eq('slots.day',today).in('status',['Pending','Confirmed'])]);
+  main.innerHTML='<h2>Admin Dashboard</h2><div class="grid">'+[['Total Students',s],['Lost Items',l],['Found Items',f],['Pending Verification',pv],['Pending Claims',pc],['Approved Requests',ap],["Today's Bookings",tb.data?.length||0],['Completed Returns',rt]]
+  .map(([a,b])=>`<div class="card"><div class="stat">${b??0}</div>${a}</div>`).join('')+'</div>'},
+ async items(){const d=await run(sb.from('items').select('*,item_private(info),profiles(name,student_id,email,phone)').order('created_at',{ascending:false}));A._items=d;
+  main.innerHTML='<h2>All reports</h2>'+d.map(i=>itemCard(i,`<div class="mu">Reporter: ${esc(i.profiles?.name)} (${esc(i.profiles?.student_id)}) · ${esc(i.profiles?.email)} · ${esc(i.profiles?.phone)}<br>Private info: ${esc(i.item_private?.info||'—')}</div>
+  <div class="row"><button onclick="A.set('${i.id}','Verified')">Verify</button><button class="d" onclick="A.set('${i.id}','Rejected')">Reject</button>
+  <select onchange="A.set('${i.id}',this.value)"><option value="">Set status…</option>${opts(STAT)}</select>
+  ${i.kind=='lost'?`<button class="g" onclick="A.match('${i.id}')">Find matches</button>`:''}</div>`)).join('')},
+ async set(id,st){if(!st)return;const i=A._items.find(x=>x.id==id);await run(sb.from('items').update({status:st}).eq('id',id));
+  await notify(i.reporter_id,`Your report "${i.name}" is now: ${st}`);await log(`Item "${i.name}" → ${st}`);A.items()},
+ match(id){const l=A._items.find(x=>x.id==id),w=l.name.toLowerCase().split(/\W+/).filter(x=>x.length>2);
+  const m=A._items.filter(f=>f.kind=='found'&&f.category==l.category&&w.some(x=>(f.name+f.description).toLowerCase().includes(x)));
+  modal(`<h3>Possible matches for ${esc(l.name)}</h3>${m.map(f=>`<div class="card"><b>${esc(f.name)}</b> · ${esc(f.location)}<br><button onclick="A.mark('${l.id}','${f.id}')">Mark Possible Match</button></div>`).join('')||'<p>No matches.</p>'}<button class="g" onclick="closeM()">Close</button>`)},
+ async mark(a,b){await sb.from('items').update({status:'Possible Match'}).in('id',[a,b]);await log('Possible match marked');closeM();A.items()},
+ async claims(){const d=await run(sb.from('claims').select('*,items(name,reporter_id),profiles(name,student_id,email,phone)').order('created_at',{ascending:false}));A._cl=d;
+  main.innerHTML='<h2>Ownership claims</h2>'+d.map(c=>`<div class="card"><b>${esc(c.items?.name)}</b> <span class="badge">${esc(c.status)}</span>
+  <p>Proof: ${esc(c.proof)}</p><div class="mu">${esc(c.profiles?.name)} (${esc(c.profiles?.student_id)}) · ${esc(c.profiles?.email)} · ${esc(c.profiles?.phone)}</div>
+  ${c.status=='Claim Submitted'?`<div class="row"><button onclick="A.decide('${c.id}',true)">Approve</button><button class="d" onclick="A.decide('${c.id}',false)">Reject</button></div>`:''}</div>`).join('')},
+ async decide(id,ok){const c=A._cl.find(x=>x.id==id);await run(sb.from('claims').update({status:ok?'Approved':'Rejected'}).eq('id',id));
+  await sb.from('items').update({status:ok?'Approved':'Verified'}).eq('id',c.item_id);
+  await notify(c.claimant_id,ok?`Your claim for "${c.items.name}" was approved. Book a pickup slot under My Requests.`:`Your claim for "${c.items.name}" was rejected.`);
+  await log(`Claim on "${c.items.name}" ${ok?'approved':'rejected'}`);A.claims()},
+ async bk(){const[d,sl]=await Promise.all([run(sb.from('bookings').select('*,slots(day,label),claims(item_id,items(name)),profiles(name,email,phone)').order('created_at',{ascending:false})),run(sb.rpc('slot_availability'))]);
+  A._bk=d;A._sl=sl;main.innerHTML='<h2>Bookings</h2>'+d.map(b=>`<div class="card"><b>${esc(b.code)}</b> <span class="badge">${esc(b.status)}</span><div>${esc(b.claims?.items?.name)} · ${esc(b.slots?.day)} ${esc(b.slots?.label)}</div>
+  <div class="mu">${esc(b.profiles?.name)} · ${esc(b.profiles?.email)} · ${esc(b.profiles?.phone)}</div><div class="row">
+  ${['Pending','Confirmed'].includes(b.status)?`<button onclick="A.bs('${b.id}','Confirmed')">Approve</button><button class="d" onclick="A.bs('${b.id}','Rejected')">Reject</button>
+  <button onclick="A.bs('${b.id}','Completed')">Mark Completed / Returned</button>
+  <select onchange="A.resched('${b.id}',this.value)"><option value="">Reschedule…</option>${sl.filter(s=>s.enabled&&s.booked<s.capacity).map(s=>`<option value="${s.id}">${esc(s.day)} ${esc(s.label)}</option>`).join('')}</select>`:''}</div></div>`).join('')},
+ async bs(id,st){const b=A._bk.find(x=>x.id==id);await run(sb.from('bookings').update({status:st}).eq('id',id));
+  if(st=='Completed')await sb.from('items').update({status:'Successfully Returned'}).eq('id',b.claims.item_id);
+  if(st=='Rejected')await sb.from('items').update({status:'Approved'}).eq('id',b.claims.item_id);
+  await notify(b.student_id,`Booking ${b.code} is now: ${st}`);await log(`Booking ${b.code} → ${st}`);A.bk()},
+ async resched(id,slot){if(!slot)return;const b=A._bk.find(x=>x.id==id),s=A._sl.find(x=>x.id==slot);
+  if(s.booked>=s.capacity)return toast('Slot is full');await run(sb.from('bookings').update({slot_id:slot}).eq('id',id));
+  await notify(b.student_id,`Booking ${b.code} was rescheduled to ${s.day}, ${s.label}`);await log(`Booking ${b.code} rescheduled`);A.bk()},
+ async slots(){const d=await run(sb.rpc('slot_availability'));
+  main.innerHTML=`<h2>Slots</h2><div class="card"><form id="sf2" class="row"><input id="sd" type="date" required min="${new Date().toISOString().slice(0,10)}" style="width:auto">
+  <input id="sc" type="number" min="1" value="1" style="width:90px" title="Max bookings per slot"><button>Add standard 6 slots for date</button></form></div>
+  <div class="tw">${d.map(s=>`<div class="card row"><span style="flex:1">${esc(s.day)} · ${esc(s.label)} · ${s.booked}/${s.capacity} booked ${s.enabled?'':'<span class="badge">disabled</span>'}</span>
+  <button class="g" onclick="A.tog('${s.id}',${!s.enabled})">${s.enabled?'Disable':'Enable'}</button></div>`).join('')}</div>`;
+  $('#sf2').onsubmit=async e=>{e.preventDefault();await run(sb.from('slots').upsert(SLOTS.map(l=>({day:$('#sd').value,label:l,capacity:+$('#sc').value})),{onConflict:'day,label'}));await log('Slots created for '+$('#sd').value);A.slots()}},
+ async tog(id,v){await run(sb.from('slots').update({enabled:v}).eq('id',id));A.slots()},
+ async act(){const d=await run(sb.from('activity').select('*').order('created_at',{ascending:false}).limit(200));
+  main.innerHTML='<h2>Activity history</h2>'+d.map(a=>`<div class="card">${esc(a.msg)} <span class="mu">${new Date(a.created_at).toLocaleString()}</span></div>`).join('')}
+};
+sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY')newPassView(false)});
+boot();
+</script></body></html>
